@@ -36,6 +36,17 @@ struct AppRule: Identifiable, Codable, Hashable, Sendable {
         inputSourceID = try c.decodeIfPresent(String.self, forKey: .inputSourceID) ?? ""
         enabled = try c.decodeIfPresent(Bool.self, forKey: .enabled) ?? true
     }
+
+    func displayName(in language: AppLanguage) -> String {
+        switch (bundleIdentifier, appName) {
+        case ("com.apple.finder", "Finder"), ("com.apple.finder", "访达"):
+            return language.text("apps.finder")
+        case ("com.apple.Spotlight", "Spotlight"), ("com.apple.Spotlight", "聚焦"):
+            return language.text("apps.spotlight")
+        default:
+            return appName
+        }
+    }
 }
 
 // MARK: - Shortcut Rule
@@ -159,6 +170,7 @@ struct AppConfig: Codable, Hashable, Sendable {
     var floatingIndicatorStyle: FloatingIndicatorStyle = .screenCorner
     var hideMenuBarIcon: Bool = false
     var launchAtLogin: Bool = false
+    var language: AppLanguage = .systemDefault
 
     var appRules: [AppRule] = []
     var shortcutRules: [ShortcutRule] = []
@@ -174,6 +186,7 @@ struct AppConfig: Codable, Hashable, Sendable {
         case floating // legacy key compatibility
         case hideMenuBarIcon
         case launchAtLogin
+        case language
         case appRules
         case shortcutRules
     }
@@ -198,6 +211,8 @@ struct AppConfig: Codable, Hashable, Sendable {
         floatingIndicatorStyle = savedStyle.flatMap(FloatingIndicatorStyle.init(rawValue:)) ?? .screenCorner
         hideMenuBarIcon = try c.decodeIfPresent(Bool.self, forKey: .hideMenuBarIcon) ?? false
         launchAtLogin = try c.decodeIfPresent(Bool.self, forKey: .launchAtLogin) ?? false
+        let savedLanguage = try c.decodeIfPresent(String.self, forKey: .language)
+        language = savedLanguage.flatMap(AppLanguage.init(rawValue:)) ?? .systemDefault
         appRules = try c.decodeIfPresent([AppRule].self, forKey: .appRules) ?? []
         shortcutRules = try c.decodeIfPresent([ShortcutRule].self, forKey: .shortcutRules) ?? []
     }
@@ -211,6 +226,7 @@ struct AppConfig: Codable, Hashable, Sendable {
         try c.encode(floatingIndicatorStyle, forKey: .floatingIndicatorStyle)
         try c.encode(hideMenuBarIcon, forKey: .hideMenuBarIcon)
         try c.encode(launchAtLogin, forKey: .launchAtLogin)
+        try c.encode(language, forKey: .language)
         try c.encode(appRules, forKey: .appRules)
         try c.encode(shortcutRules, forKey: .shortcutRules)
     }

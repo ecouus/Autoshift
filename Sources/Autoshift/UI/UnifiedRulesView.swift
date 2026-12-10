@@ -6,10 +6,10 @@ enum RulesSubTab: String, CaseIterable, Identifiable {
 
     var id: String { rawValue }
 
-    var title: String {
+    func title(in language: AppLanguage) -> String {
         switch self {
-        case .byApp: return "按程序切换"
-        case .byShortcut: return "按快捷键切换"
+        case .byApp: return language.text("rules.byApp")
+        case .byShortcut: return language.text("rules.byShortcut")
         }
     }
 }
@@ -22,7 +22,7 @@ struct UnifiedRulesView: View {
 
     var body: some View {
         VStack(spacing: 16) {
-            AutoSwitchSegmentedBar(selection: $activeTab, title: \.title)
+            AutoSwitchSegmentedBar(selection: $activeTab, title: { $0.title(in: coordinator.config.language) })
                 .padding(.top, 20)
 
             Group {

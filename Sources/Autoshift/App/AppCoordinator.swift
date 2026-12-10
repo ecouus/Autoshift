@@ -5,6 +5,9 @@ import Foundation
 final class AppCoordinator: ObservableObject {
     @Published var config: AppConfig {
         didSet {
+            if config.language != oldValue.language {
+                onLanguageChanged?(config.language)
+            }
             if config.floatingIndicatorStyle != oldValue.floatingIndicatorStyle {
                 onHideFloatingIndicator?()
             }
@@ -32,13 +35,15 @@ final class AppCoordinator: ObservableObject {
     let hotKeyManager: HotKeyManager
 
     var onOpenPreferences: (() -> Void)?
+    var onLanguageChanged: ((AppLanguage) -> Void)?
     var onStatusBarConfigChanged: (() -> Void)?
     var onShowFloatingIndicator: ((InputSourceInfo) -> Void)?
     var onHideFloatingIndicator: (() -> Void)?
     var onRecordRegisteredShortcut: ((ShortcutRule) -> Bool)?
+    private var language: AppLanguage { config.language }
 
     static var appVersion: String {
-        Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.0.0"
+        Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.1.0"
     }
 
     init(configStore: ConfigStore = ConfigStore()) {
@@ -234,7 +239,7 @@ final class AppCoordinator: ObservableObject {
 
     func exportRulesWithPanel() -> String? {
         let panel = NSSavePanel()
-        panel.title = "导出 Autoshift 规则"
+        panel.title = language.text("transfer.exportTitle")
         panel.nameFieldStringValue = "autoshift-rules.json"
         panel.allowedContentTypes = [.json]
         panel.canCreateDirectories = true
@@ -242,15 +247,15 @@ final class AppCoordinator: ObservableObject {
         guard panel.runModal() == .OK, let url = panel.url else { return nil }
         do {
             try configStore.exportRules(from: config, to: url, appVersion: Self.appVersion)
-            return "规则已导出到 \(url.lastPathComponent)"
+            return language.text("transfer.exportSuccess", url.lastPathComponent)
         } catch {
-            return "导出失败：\(error.localizedDescription)"
+            return language.text("transfer.exportFailure", error.localizedDescription)
         }
     }
 
     func importRulesWithPanel() -> String? {
         let panel = NSOpenPanel()
-        panel.title = "导入 Autoshift 规则"
+        panel.title = language.text("transfer.importTitle")
         panel.allowedContentTypes = [.json]
         panel.allowsMultipleSelection = false
         panel.canChooseDirectories = false
@@ -262,9 +267,9 @@ final class AppCoordinator: ObservableObject {
             config.appRules = pkg.appRules
             config.shortcutRules = pkg.shortcutRules
             saveConfig()
-            return "已导入 \(pkg.appRules.count) 条应用规则、\(pkg.shortcutRules.count) 条快捷键规则。"
+            return language.text("transfer.importSuccess", String(pkg.appRules.count), String(pkg.shortcutRules.count))
         } catch {
-            return "导入失败：\(error.localizedDescription)"
+            return language.text("transfer.importFailure", error.localizedDescription)
         }
     }
 
@@ -309,6 +314,7 @@ final class AppCoordinator: ObservableObject {
     func resetAllConfig() {
         var reset = AppConfig()
         reset.launchAtLogin = config.launchAtLogin
+        reset.language = config.language
         reset.appRules = Self.initialAppRules()
         config = reset
         saveConfig()

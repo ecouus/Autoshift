@@ -4,8 +4,8 @@ set -euo pipefail
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 APP_NAME="Autoshift"
 BUNDLE_ID="com.autoshift.app"
-VERSION="1.0.0"
-BUILD_NUMBER="1"
+VERSION="1.1.0"
+BUILD_NUMBER="2"
 
 INSTALL_TO_APPLICATIONS=false
 LAUNCH_AFTER_BUILD=false
@@ -71,9 +71,12 @@ mkdir -p "${MACOS_DIR}" "${RESOURCES_DIR}"
 
 if [[ "${UNIVERSAL_BUILD}" == "true" ]]; then
   lipo -create "${ARM_BINARY}" "${INTEL_BINARY}" -output "${MACOS_DIR}/${APP_NAME}"
+  RESOURCE_BINARY="${ARM_BINARY}"
 else
   cp "${NATIVE_BINARY}" "${MACOS_DIR}/${APP_NAME}"
+  RESOURCE_BINARY="${NATIVE_BINARY}"
 fi
+ditto "$(dirname "${RESOURCE_BINARY}")/${APP_NAME}_${APP_NAME}.bundle" "${RESOURCES_DIR}/${APP_NAME}_${APP_NAME}.bundle"
 strip -x "${MACOS_DIR}/${APP_NAME}" 2>/dev/null || true
 chmod +x "${MACOS_DIR}/${APP_NAME}"
 

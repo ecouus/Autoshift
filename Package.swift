@@ -14,6 +14,7 @@ let package = Package(
         .executableTarget(
             name: "Autoshift",
             path: "Sources/Autoshift",
+            resources: [.process("Resources")],
             linkerSettings: [
                 .linkedFramework("AppKit"),
                 .linkedFramework("Carbon"),

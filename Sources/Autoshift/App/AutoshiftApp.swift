@@ -43,10 +43,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             }
         }
 
-        setupMainMenu()
-
         let coordinator = AppCoordinator()
         self.coordinator = coordinator
+        setupMainMenu(language: coordinator.config.language)
 
         let statusBar = StatusBarController(coordinator: coordinator)
         self.statusBarController = statusBar
@@ -58,6 +57,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             floating.previewNow()
         }
         self.preferencesWindowController = prefs
+
+        coordinator.onLanguageChanged = { [weak self, weak prefs] language in
+            self?.setupMainMenu(language: language)
+            prefs?.updateTitle()
+        }
 
         coordinator.onOpenPreferences = { [weak prefs] in
             prefs?.showWindow()
@@ -110,36 +114,36 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
     }
 
-    private func setupMainMenu() {
+    private func setupMainMenu(language: AppLanguage) {
         let mainMenu = NSMenu()
 
         // App menu
         let appMenuItem = NSMenuItem()
         let appMenu = NSMenu(title: "Autoshift")
-        appMenu.addItem(withTitle: "隐藏 Autoshift", action: #selector(NSApplication.hide(_:)), keyEquivalent: "h")
+        appMenu.addItem(withTitle: language.text("menu.hide"), action: #selector(NSApplication.hide(_:)), keyEquivalent: "h")
         appMenu.addItem(.separator())
-        appMenu.addItem(withTitle: "退出 Autoshift", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+        appMenu.addItem(withTitle: language.text("common.quit"), action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
         appMenuItem.submenu = appMenu
         mainMenu.addItem(appMenuItem)
 
         // Edit menu (enables ⌘C / ⌘V / ⌘X / ⌘A inside URL & name TextFields)
         let editMenuItem = NSMenuItem()
-        let editMenu = NSMenu(title: "编辑")
-        editMenu.addItem(withTitle: "撤销", action: Selector(("undo:")), keyEquivalent: "z")
-        editMenu.addItem(withTitle: "重做", action: Selector(("redo:")), keyEquivalent: "Z")
+        let editMenu = NSMenu(title: language.text("menu.edit"))
+        editMenu.addItem(withTitle: language.text("menu.undo"), action: Selector(("undo:")), keyEquivalent: "z")
+        editMenu.addItem(withTitle: language.text("menu.redo"), action: Selector(("redo:")), keyEquivalent: "Z")
         editMenu.addItem(.separator())
-        editMenu.addItem(withTitle: "剪切", action: #selector(NSText.cut(_:)), keyEquivalent: "x")
-        editMenu.addItem(withTitle: "拷贝", action: #selector(NSText.copy(_:)), keyEquivalent: "c")
-        editMenu.addItem(withTitle: "粘贴", action: #selector(NSText.paste(_:)), keyEquivalent: "v")
-        editMenu.addItem(withTitle: "全选", action: #selector(NSText.selectAll(_:)), keyEquivalent: "a")
+        editMenu.addItem(withTitle: language.text("menu.cut"), action: #selector(NSText.cut(_:)), keyEquivalent: "x")
+        editMenu.addItem(withTitle: language.text("menu.copy"), action: #selector(NSText.copy(_:)), keyEquivalent: "c")
+        editMenu.addItem(withTitle: language.text("menu.paste"), action: #selector(NSText.paste(_:)), keyEquivalent: "v")
+        editMenu.addItem(withTitle: language.text("menu.selectAll"), action: #selector(NSText.selectAll(_:)), keyEquivalent: "a")
         editMenuItem.submenu = editMenu
         mainMenu.addItem(editMenuItem)
 
         // Window menu (enables ⌘W to close preferences and hide Dock icon)
         let windowMenuItem = NSMenuItem()
-        let windowMenu = NSMenu(title: "窗口")
-        windowMenu.addItem(withTitle: "关闭", action: #selector(NSWindow.performClose(_:)), keyEquivalent: "w")
-        windowMenu.addItem(withTitle: "最小化", action: #selector(NSWindow.performMiniaturize(_:)), keyEquivalent: "m")
+        let windowMenu = NSMenu(title: language.text("menu.window"))
+        windowMenu.addItem(withTitle: language.text("menu.close"), action: #selector(NSWindow.performClose(_:)), keyEquivalent: "w")
+        windowMenu.addItem(withTitle: language.text("menu.minimize"), action: #selector(NSWindow.performMiniaturize(_:)), keyEquivalent: "m")
         windowMenuItem.submenu = windowMenu
         mainMenu.addItem(windowMenuItem)
 

@@ -7,9 +7,11 @@ final class StatusBarController: NSObject, NSMenuDelegate {
     private var statusItem: NSStatusItem?
     private let menu = NSMenu()
     private var lastRenderedPaused: Bool?
+    private var lastRenderedLanguage: AppLanguage?
     private var menuIconCache: [String: NSImage] = [:]
     private var badgeImages: [String: NSImage] = [:]
     private var restoreIconTask: Task<Void, Never>?
+    private var language: AppLanguage { coordinator.config.language }
 
     init(coordinator: AppCoordinator) {
         self.coordinator = coordinator
@@ -47,14 +49,15 @@ final class StatusBarController: NSObject, NSMenuDelegate {
         guard restoreIconTask == nil, let button = item.button else { return }
         let isPaused = coordinator.config.isPaused
 
-        if lastRenderedPaused != isPaused {
+        if lastRenderedPaused != isPaused || lastRenderedLanguage != language {
             button.title = ""
             button.imagePosition = .imageOnly
             button.image = isPaused ? Self.cachedPausedIcon : Self.cachedMenuBarIcon
             button.appearsDisabled = isPaused
-            button.toolTip = isPaused ? "Autoshift（已暂停）" : "Autoshift"
+            button.toolTip = isPaused ? language.text("menu.pausedIcon") : "Autoshift"
             button.setAccessibilityLabel(button.toolTip)
             lastRenderedPaused = isPaused
+            lastRenderedLanguage = language
         }
     }
 
@@ -101,7 +104,7 @@ final class StatusBarController: NSObject, NSMenuDelegate {
     }
 
     private static let cachedPausedIcon: NSImage? = {
-        let symbol = NSImage(systemSymbolName: "pause.circle", accessibilityDescription: "Autoshift 已暂停")
+        let symbol = NSImage(systemSymbolName: "pause.circle", accessibilityDescription: nil)
         symbol?.isTemplate = true
         return symbol
     }()
@@ -158,15 +161,15 @@ final class StatusBarController: NSObject, NSMenuDelegate {
     func menuNeedsUpdate(_ menu: NSMenu) {
         menu.removeAllItems()
 
-        let currentName = coordinator.inputSourceManager.currentSource?.localizedName ?? "未知输入法"
-        let statusText = coordinator.config.isPaused ? "已暂停 · \(currentName)" : "当前：\(currentName)"
+        let currentName = coordinator.inputSourceManager.currentSource?.localizedName ?? language.text("menu.unknownInput")
+        let statusText = coordinator.config.isPaused ? language.text("menu.pausedInput", currentName) : language.text("menu.currentInput", currentName)
         let headerItem = NSMenuItem()
         headerItem.view = makeStatusHeaderView(text: statusText)
         menu.addItem(headerItem)
 
         menu.addItem(.separator())
 
-        let toggleTitle = coordinator.config.isPaused ? "恢复自动切换" : "暂停自动切换"
+        let toggleTitle = coordinator.config.isPaused ? language.text("menu.resume") : language.text("menu.pause")
         let toggleItem = NSMenuItem(title: toggleTitle, action: #selector(togglePaused), keyEquivalent: "")
         toggleItem.target = self
         menu.addItem(toggleItem)
@@ -189,18 +192,18 @@ final class StatusBarController: NSObject, NSMenuDelegate {
                 }
                 quickMenu.addItem(sourceItem)
             }
-            let bindParent = NSMenuItem(title: "为“\(app.appName)”绑定输入法", action: nil, keyEquivalent: "")
+            let bindParent = NSMenuItem(title: language.text("menu.bind", app.appName), action: nil, keyEquivalent: "")
             bindParent.submenu = quickMenu
             menu.addItem(bindParent)
         }
 
         menu.addItem(.separator())
 
-        let prefsItem = NSMenuItem(title: "偏好设置…", action: #selector(openPreferences), keyEquivalent: "")
+        let prefsItem = NSMenuItem(title: language.text("menu.settings"), action: #selector(openPreferences), keyEquivalent: "")
         prefsItem.target = self
         menu.addItem(prefsItem)
 
-        let quitItem = NSMenuItem(title: "退出 Autoshift", action: #selector(quitApp), keyEquivalent: "")
+        let quitItem = NSMenuItem(title: language.text("common.quit"), action: #selector(quitApp), keyEquivalent: "")
         quitItem.target = self
         menu.addItem(quitItem)
     }

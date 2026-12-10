@@ -4,6 +4,7 @@ import SwiftUI
 
 /// Inline shortcut recorder pill with hover and recording state styling.
 struct InlineShortcutRecorderCell: View {
+    let language: AppLanguage
     let existingRule: ShortcutRule?
     let isRecording: Bool
     let message: String?
@@ -31,7 +32,7 @@ struct InlineShortcutRecorderCell: View {
             Button(action: onToggleRecording) {
                 HStack(spacing: 5) {
                     if isRecording {
-                        Text("请按下快捷键…")
+                        Text(language.text("shortcuts.recording"))
                             .font(.system(size: 12, weight: .medium))
                             .foregroundStyle(.white)
                     } else if let existingRule {
@@ -39,7 +40,7 @@ struct InlineShortcutRecorderCell: View {
                             .font(.system(size: 12.5, weight: .medium, design: .rounded))
                             .foregroundStyle(.primary)
                     } else {
-                        Text("点击录制快捷键")
+                        Text(language.text("shortcuts.record"))
                             .font(.system(size: 12))
                             .foregroundStyle(.primary.opacity(0.5))
                     }
@@ -70,7 +71,7 @@ struct InlineShortcutRecorderCell: View {
                         .foregroundStyle(.secondary.opacity(0.75))
                 }
                 .buttonStyle(.plain)
-                .help("清除快捷键")
+                .help(language.text("shortcuts.clear"))
             } else {
                 Spacer().frame(width: 15)
             }
@@ -94,17 +95,18 @@ struct InputSourceShortcutTable: View {
     @State private var keyMonitor: Any?
     @State private var messages: [String: String] = [:]
     @State private var replacement: Replacement?
+    private var language: AppLanguage { coordinator.config.language }
 
     var body: some View {
         VStack(spacing: 0) {
             HStack(spacing: 0) {
-                Text("图标")
+                Text(language.text("common.icon"))
                     .frame(width: 66, alignment: .center)
                 TableHeaderDivider()
-                Text("输入法")
+                Text(language.text("common.inputSource"))
                     .frame(maxWidth: .infinity, alignment: .center)
                 TableHeaderDivider()
-                Text("快捷键")
+                Text(language.text("shortcuts.title"))
                     .frame(width: 192, alignment: .center)
                 TableHeaderDivider()
                 Spacer().frame(width: 12)
@@ -118,7 +120,7 @@ struct InputSourceShortcutTable: View {
                 .frame(height: 0.75)
 
             if inputSourceManager.availableSources.isEmpty {
-                Text("未检测到可用的系统输入法")
+                Text(language.text("shortcuts.empty"))
                     .font(.system(size: 13))
                     .foregroundStyle(.secondary)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -146,12 +148,12 @@ struct InputSourceShortcutTable: View {
             let target = inputSourceManager.info(for: replacement.rule.inputSourceID)?.localizedName
                 ?? replacement.rule.inputSourceID
             return Alert(
-                title: Text("替换快捷键？"),
-                message: Text("\(replacement.rule.displayString) 已分配给「\(owners)」。替换后将用于「\(target)」。"),
-                primaryButton: .destructive(Text("替换")) {
+                title: Text(language.text("shortcuts.replaceTitle")),
+                message: Text(language.text("shortcuts.replaceMessage", replacement.rule.displayString, owners, target)),
+                primaryButton: .destructive(Text(language.text("shortcuts.replace"))) {
                     assignShortcut(replacement.rule, replacing: replacement.conflicts)
                 },
-                secondaryButton: .cancel(Text("取消"))
+                secondaryButton: .cancel(Text(language.text("common.cancel")))
             )
         }
     }
@@ -185,9 +187,10 @@ struct InputSourceShortcutTable: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
 
             InlineShortcutRecorderCell(
+                language: language,
                 existingRule: rule,
                 isRecording: isRecording,
-                message: messages[source.id] ?? (registrationFailed && !isRecording ? "此快捷键未生效，请重新录制" : nil),
+                message: messages[source.id] ?? (registrationFailed && !isRecording ? language.text("shortcuts.inactive") : nil),
                 onToggleRecording: {
                     if isRecording {
                         stopRecording()
@@ -244,7 +247,7 @@ struct InputSourceShortcutTable: View {
 
     private func finishRecording(for sourceID: String, keyCode: UInt32, modifiers: UInt32) {
         guard (modifiers & UInt32(cmdKey | optionKey | controlKey)) != 0 else {
-            messages[sourceID] = "请加上 ⌘、⌥ 或 ⌃"
+            messages[sourceID] = language.text("shortcuts.modifierRequired")
             return
         }
         stopRecording()
@@ -259,7 +262,7 @@ struct InputSourceShortcutTable: View {
         case .conflict(let conflicts):
             replacement = Replacement(rule: rule, conflicts: conflicts)
         case .unavailable:
-            messages[rule.inputSourceID] = "\(rule.displayString) 无法注册，请换一组"
+            messages[rule.inputSourceID] = language.text("shortcuts.unavailable", rule.displayString)
         }
     }
 
@@ -288,6 +291,7 @@ struct InputSourceShortcutTable: View {
 struct ShortcutsView: View {
     @ObservedObject var coordinator: AppCoordinator
     @ObservedObject var inputSourceManager: InputSourceManager
+    private var language: AppLanguage { coordinator.config.language }
 
     var body: some View {
         VStack(spacing: 12) {
@@ -297,14 +301,14 @@ struct ShortcutsView: View {
             )
 
             HStack {
-                Text("为指定输入法设置全局快捷键（需包含 ⌘ / ⌥ / ⌃），一键直达无需循环切换。")
+                Text(language.text("shortcuts.instructions"))
                     .font(.system(size: 11.5))
                     .foregroundStyle(.primary.opacity(0.65))
                 Spacer()
                 TactileButton(onBackdrop: true, cornerRadius: 6.5) {
                     inputSourceManager.refreshAvailableSources()
                 } label: {
-                    Text("刷新输入法")
+                    Text(language.text("shortcuts.refresh"))
                         .font(.system(size: 12))
                         .foregroundStyle(.primary)
                         .padding(.horizontal, 10)

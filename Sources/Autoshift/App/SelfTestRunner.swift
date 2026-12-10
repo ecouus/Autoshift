@@ -47,6 +47,7 @@ enum SelfTestRunner {
             var cfg = AppConfig()
             cfg.defaultInputSourceID = "com.apple.keylayout.ABC"
             cfg.floatingIndicatorStyle = .topCapsule
+            cfg.language = AppLanguage.systemDefault == .english ? .simplifiedChinese : .english
             cfg.appRules = [
                 AppRule(
                     bundleIdentifier: "com.apple.Terminal",
@@ -107,12 +108,20 @@ enum SelfTestRunner {
                   legacyDecoded.appRules.first?.bundleIdentifier == "com.mitchellh.ghostty")
             check("Legacy floating settings keep visibility and default to the screen corner",
                   !legacyDecoded.showFloatingIndicator && legacyDecoded.floatingIndicatorStyle == .screenCorner)
+            check("Legacy configurations use the system language", legacyDecoded.language == .systemDefault)
             let unknownStyle = Data(#"{"floatingIndicatorStyle":"unknown"}"#.utf8)
             let unknownStyleConfig = try JSONDecoder().decode(AppConfig.self, from: unknownStyle)
             check("Unknown floating styles fall back to the screen corner", unknownStyleConfig.floatingIndicatorStyle == .screenCorner)
         } catch {
             check("ConfigStore test threw error: \(error)", false)
         }
+
+        check("Both language catalogs are available",
+              AppLanguage.english.text("nav.general") == "General"
+              && AppLanguage.simplifiedChinese.text("nav.general") == "通用设置")
+        check("Localized messages interpolate their parameters",
+              AppLanguage.english.text("transfer.importSuccess", "2", "3") == "Imported 2 app rules and 3 shortcut rules."
+              && AppLanguage.simplifiedChinese.text("transfer.importSuccess", "2", "3") == "已导入 2 条应用规则、3 条快捷键规则。")
 
         let secondaryScreen = CGRect(x: -1920, y: 120, width: 1920, height: 1080)
         let visibleFrame = CGRect(x: -1870, y: 120, width: 1870, height: 1056)

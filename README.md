@@ -1,5 +1,7 @@
 # Autoshift
 
+[English](README.en.md) · **简体中文**
+
 Autoshift 是一个原生 macOS 菜单栏工具，可按应用自动切换输入法，也可以用全局快捷键直接切换。支持 macOS 14 或更新版本，兼容 Apple Silicon 和 Intel Mac。
 
 [下载最新版 DMG](https://github.com/ecouus/Autoshift/releases/latest)
@@ -9,8 +11,15 @@ Autoshift 是一个原生 macOS 菜单栏工具，可按应用自动切换输入
 1. 下载并打开 `Autoshift-*-macOS-universal.dmg`，将 `Autoshift.app` 拖到「应用程序」。
 2. 打开 Autoshift，在「自定义规则」中为常用应用选择输入法，或录制全局快捷键。
 3. 关闭设置窗口后，Autoshift 会继续在菜单栏运行。想调整提示样式或登录时启动，可打开「通用设置」。
+4. 在「通用设置 → 界面语言」可在简体中文和英文之间切换，选择会自动保存。
 
 发布包使用临时签名，尚未经过 Apple 公证。如果 macOS 首次阻止打开，请先确认下载自上方的官方 Release，再按 Apple 的说明在「系统设置 → 隐私与安全性」中选择「仍要打开」。[Apple 安全打开说明](https://support.apple.com/zh-cn/102445)
+
+## 界面截图
+
+![简体中文应用规则页](docs/screenshots/rules-zh-Hans.png)
+
+![简体中文通用设置页](docs/screenshots/settings-zh-Hans.png)
 
 ## 核心功能
 

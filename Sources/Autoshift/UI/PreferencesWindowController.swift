@@ -7,10 +7,10 @@ enum PreferencesSection: String, CaseIterable, Identifiable {
 
     var id: String { rawValue }
 
-    var title: String {
+    func title(in language: AppLanguage) -> String {
         switch self {
-        case .rules: return "自定义规则"
-        case .settings: return "通用设置"
+        case .rules: return language.text("nav.rules")
+        case .settings: return language.text("nav.general")
         }
     }
 
@@ -37,6 +37,7 @@ struct PreferencesRootView: View {
     @State private var selectedSection: PreferencesSection = .rules
     @State private var hoveredSection: PreferencesSection?
     @State private var isStatusHovered: Bool = false
+    private var language: AppLanguage { coordinator.config.language }
 
     var body: some View {
         ZStack {
@@ -78,7 +79,7 @@ struct PreferencesRootView: View {
                 AutoshiftBrandIcon(size: 54)
 
                 VStack(spacing: 3) {
-                    Text("自动切换输入法")
+                    Text(language.text("nav.title"))
                         .font(.system(size: 13.5, weight: .semibold))
                         .foregroundStyle(.primary)
 
@@ -113,7 +114,7 @@ struct PreferencesRootView: View {
                         Circle()
                             .fill(Color.orange)
                             .frame(width: 6, height: 6)
-                        Text("系统冲突项待关闭")
+                        Text(language.text("nav.conflict"))
                             .font(.system(size: 11.5, weight: .medium))
                             .foregroundStyle(.orange)
                     }
@@ -142,7 +143,7 @@ struct PreferencesRootView: View {
                     .frame(width: 7, height: 7)
                     .shadow(color: dotColor.opacity(0.65), radius: 3)
 
-                Text(isPaused ? "已暂停" : "运行中")
+                Text(isPaused ? language.text("nav.paused") : language.text("nav.running"))
                     .font(.system(size: 11.5, weight: .medium))
                     .foregroundStyle(.primary.opacity(0.88))
             }
@@ -158,7 +159,7 @@ struct PreferencesRootView: View {
             )
         }
         .buttonStyle(.plain)
-        .help(isPaused ? "点击恢复自动切换" : "点击暂停自动切换")
+        .help(isPaused ? language.text("nav.resumeHelp") : language.text("nav.pauseHelp"))
         .onHover { hovering in
             withAnimation(.easeInOut(duration: 0.12)) {
                 isStatusHovered = hovering
@@ -185,7 +186,7 @@ struct PreferencesRootView: View {
                         .foregroundStyle(.white)
                 }
 
-                Text(section.title)
+                Text(section.title(in: language))
                     .font(.system(size: 13.5, weight: isSelected ? .medium : .regular))
                     .foregroundStyle(isSelected ? .white : .primary)
 
@@ -244,7 +245,7 @@ final class PreferencesWindowController: NSObject, NSWindowDelegate {
         let hostingController = NSHostingController(rootView: rootView)
 
         let window = NSWindow(contentViewController: hostingController)
-        window.title = "自动切换输入法"
+        window.title = coordinator.config.language.text("nav.title")
         window.setContentSize(NSSize(width: 740, height: 500))
         window.styleMask = [.titled, .closable, .miniaturizable, .fullSizeContentView]
         window.titleVisibility = .hidden
@@ -258,6 +259,10 @@ final class PreferencesWindowController: NSObject, NSWindowDelegate {
         self.window = window
         window.makeKeyAndOrderFront(nil)
         NSApp.activate(ignoringOtherApps: true)
+    }
+
+    func updateTitle() {
+        window?.title = coordinator.config.language.text("nav.title")
     }
 
     func windowWillClose(_ notification: Notification) {

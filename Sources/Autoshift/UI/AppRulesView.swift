@@ -48,12 +48,13 @@ struct AppRulesView: View {
     @State private var hoveredRuleID: UUID?
     @State private var isDropTargeted: Bool = false
     @State private var keyMonitor: Any?
+    private var language: AppLanguage { coordinator.config.language }
 
     private var inheritedInputSourceLabel: String {
         let defaultID = coordinator.config.defaultInputSourceID
-        guard !defaultID.isEmpty else { return "保持当前输入法" }
-        let name = inputSourceManager.info(for: defaultID)?.localizedName ?? "输入法不可用"
-        return "跟随默认 · \(name)"
+        guard !defaultID.isEmpty else { return language.text("rules.keepCurrent") }
+        let name = inputSourceManager.info(for: defaultID)?.localizedName ?? language.text("rules.sourceUnavailable")
+        return language.text("rules.followDefault", name)
     }
 
     var body: some View {
@@ -61,13 +62,13 @@ struct AppRulesView: View {
             // Main floating rounded table container
             VStack(spacing: 0) {
                 HStack(spacing: 0) {
-                    Text("图标")
+                    Text(language.text("common.icon"))
                         .frame(width: 66, alignment: .center)
                     TableHeaderDivider()
-                    Text("应用程序名称")
+                    Text(language.text("rules.application"))
                         .frame(maxWidth: .infinity, alignment: .center)
                     TableHeaderDivider()
-                    Text("输入法")
+                    Text(language.text("common.inputSource"))
                         .frame(width: 196, alignment: .center)
                     TableHeaderDivider()
                     Spacer().frame(width: 16)
@@ -85,7 +86,7 @@ struct AppRulesView: View {
                         Image(systemName: isDropTargeted ? "arrow.down.doc.fill" : "app.badge.checkmark")
                             .font(.system(size: 28))
                             .foregroundStyle(.secondary)
-                        Text("点击左下角「+」添加应用程序，或直接拖入 .app")
+                        Text(language.text("rules.empty"))
                             .font(.system(size: 13))
                             .foregroundStyle(.secondary)
                     }
@@ -123,7 +124,7 @@ struct AppRulesView: View {
                         .foregroundStyle(.primary)
                         .frame(width: 32, height: 26)
                 }
-                .help("添加应用程序")
+                .help(language.text("rules.addApp"))
 
                 TactileButton(onBackdrop: true, isDisabled: selectedRuleID == nil, cornerRadius: 7) {
                     deleteSelectedRule()
@@ -133,12 +134,12 @@ struct AppRulesView: View {
                         .foregroundStyle(.primary)
                         .frame(width: 32, height: 26)
                 }
-                .help("删除选中应用（支持 Delete 键）")
+                .help(language.text("rules.removeAppHelp"))
 
                 Spacer()
 
                 HStack(spacing: 10) {
-                    Text("全局默认")
+                    Text(language.text("rules.globalDefault"))
                         .font(.system(size: 13))
                         .foregroundStyle(.primary)
 
@@ -151,7 +152,7 @@ struct AppRulesView: View {
                                 coordinator.saveConfig()
                             }
                         ),
-                        emptyLabel: "保持当前输入法",
+                        emptyLabel: language.text("rules.keepCurrent"),
                         width: 158,
                         onBackdrop: true
                     )
@@ -176,7 +177,7 @@ struct AppRulesView: View {
             AppIconView(appPath: rule.appPath, bundleIdentifier: rule.bundleIdentifier, size: 22)
                 .frame(width: 66, alignment: .center)
 
-            Text(rule.appName)
+            Text(rule.displayName(in: language))
                 .font(.system(size: 13))
                 .foregroundStyle(.primary)
                 .lineLimit(1)
@@ -221,7 +222,7 @@ struct AppRulesView: View {
             }
         }
         .contextMenu {
-            Button("删除规则", role: .destructive) {
+            Button(language.text("rules.removeRule"), role: .destructive) {
                 coordinator.deleteAppRule(rule.id)
                 if selectedRuleID == rule.id { selectedRuleID = nil }
             }
@@ -319,7 +320,7 @@ struct AppRulesView: View {
 
     private func pickAppFromPanel() {
         let panel = NSOpenPanel()
-        panel.title = "选择您想要添加到规则中的 App"
+        panel.title = language.text("rules.appPicker")
         panel.directoryURL = URL(fileURLWithPath: "/Applications")
         panel.allowedContentTypes = [.applicationBundle]
         panel.allowsMultipleSelection = true
