@@ -17,9 +17,10 @@ The release is ad hoc signed and has not been notarized by Apple. If macOS block
 
 ## Screenshots
 
-![Application rules in English](docs/screenshots/rules-en.png)
-
-![General settings in English](docs/screenshots/settings-en.png)
+<p align="center">
+  <a href="docs/screenshots/rules-en.png"><img src="docs/screenshots/rules-en.png" alt="Application rules in English" width="46%"></a>
+  <a href="docs/screenshots/settings-en.png"><img src="docs/screenshots/settings-en.png" alt="General settings in English" width="46%"></a>
+</p>
 
 ## Features
 

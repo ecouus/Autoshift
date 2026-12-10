@@ -17,9 +17,10 @@ Autoshift 是一个原生 macOS 菜单栏工具，可按应用自动切换输入
 
 ## 界面截图
 
-![简体中文应用规则页](docs/screenshots/rules-zh-Hans.png)
-
-![简体中文通用设置页](docs/screenshots/settings-zh-Hans.png)
+<p align="center">
+  <a href="docs/screenshots/rules-zh-Hans.png"><img src="docs/screenshots/rules-zh-Hans.png" alt="简体中文应用规则页" width="46%"></a>
+  <a href="docs/screenshots/settings-zh-Hans.png"><img src="docs/screenshots/settings-zh-Hans.png" alt="简体中文通用设置页" width="46%"></a>
+</p>
 
 ## 核心功能
 
