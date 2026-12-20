@@ -112,6 +112,17 @@ enum SelfTestRunner {
             let unknownStyle = Data(#"{"floatingIndicatorStyle":"unknown"}"#.utf8)
             let unknownStyleConfig = try JSONDecoder().decode(AppConfig.self, from: unknownStyle)
             check("Unknown floating styles fall back to the screen corner", unknownStyleConfig.floatingIndicatorStyle == .screenCorner)
+
+            // Corrupted config should be backed up before returning default config
+            let corruptDir = tempDir.appendingPathComponent("corrupt", isDirectory: true)
+            try FileManager.default.createDirectory(at: corruptDir, withIntermediateDirectories: true)
+            let corruptURL = corruptDir.appendingPathComponent("config.json")
+            try Data("{not valid json".utf8).write(to: corruptURL)
+            let corruptStore = ConfigStore(customURL: corruptURL)
+            let fallbackConfig = corruptStore.load()
+            let corruptFiles = try FileManager.default.contentsOfDirectory(atPath: corruptDir.path)
+            check("Corrupted config falls back safely and creates backup",
+                  fallbackConfig.appRules.isEmpty && corruptFiles.contains(where: { $0.hasPrefix("config.corrupted-") }))
         } catch {
             check("ConfigStore test threw error: \(error)", false)
         }

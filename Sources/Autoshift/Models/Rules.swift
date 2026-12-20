@@ -160,7 +160,7 @@ enum FloatingIndicatorStyle: String, Codable, Sendable {
 }
 
 struct AppConfig: Codable, Hashable, Sendable {
-    static let defaultSwitchDelayMs: Int = 30
+    static let defaultSwitchDelayMs: Int = 80
 
     var schemaVersion: Int = 3
     var isPaused: Bool = false

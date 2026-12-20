@@ -13,6 +13,7 @@ final class WorkspaceWatcher {
     var onActiveAppChanged: ((ActiveAppSnapshot) -> Void)?
 
     private var observers: [NSObjectProtocol] = []
+    private var pendingRefreshTask: Task<Void, Never>?
     private(set) var currentApp: ActiveAppSnapshot?
 
     init() {
@@ -21,6 +22,7 @@ final class WorkspaceWatcher {
     }
 
     deinit {
+        pendingRefreshTask?.cancel()
         let center = NSWorkspace.shared.notificationCenter
         for observer in observers {
             center.removeObserver(observer)
@@ -60,43 +62,40 @@ final class WorkspaceWatcher {
         }
         observers.append(activateObs)
 
-        let unhideObs = center.addObserver(
-            forName: NSWorkspace.didUnhideApplicationNotification,
-            object: nil,
-            queue: .main
-        ) { [weak self] notification in
-            let app = notification.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication
-            Task { @MainActor in
-                self?.handleActivatedApplication(app)
+        let refreshEvents: [NSNotification.Name] = [
+            NSWorkspace.didUnhideApplicationNotification,
+            NSWorkspace.didDeactivateApplicationNotification,
+            NSWorkspace.activeSpaceDidChangeNotification
+        ]
+        for name in refreshEvents {
+            let obs = center.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
+                Task { @MainActor in
+                    self?.scheduleFrontmostRefresh()
+                }
             }
+            observers.append(obs)
         }
-        observers.append(unhideObs)
+    }
 
-        let deactivateObs = center.addObserver(
-            forName: NSWorkspace.didDeactivateApplicationNotification,
-            object: nil,
-            queue: .main
-        ) { [weak self] _ in
-            Task { @MainActor in
-                self?.refreshFrontmostApp(notify: true)
-            }
+    private func scheduleFrontmostRefresh() {
+        pendingRefreshTask?.cancel()
+        pendingRefreshTask = Task { [weak self] in
+            guard (try? await Task.sleep(for: .milliseconds(25))) != nil, let self else { return }
+            self.pendingRefreshTask = nil
+            self.refreshFrontmostApp(notify: true)
         }
-        observers.append(deactivateObs)
-
-        let spaceObs = center.addObserver(
-            forName: NSWorkspace.activeSpaceDidChangeNotification,
-            object: nil,
-            queue: .main
-        ) { [weak self] _ in
-            Task { @MainActor in
-                self?.refreshFrontmostApp(notify: true)
-            }
-        }
-        observers.append(spaceObs)
     }
 
     private func handleActivatedApplication(_ app: NSRunningApplication?) {
-        let targetApp = app ?? NSWorkspace.shared.frontmostApplication
+        pendingRefreshTask?.cancel()
+        pendingRefreshTask = nil
+
+        let targetApp: NSRunningApplication?
+        if let app, app.isActive {
+            targetApp = app
+        } else {
+            targetApp = NSWorkspace.shared.frontmostApplication
+        }
         guard let targetApp, let bundleID = targetApp.bundleIdentifier else { return }
         let snapshot = ActiveAppSnapshot(
             bundleIdentifier: bundleID,

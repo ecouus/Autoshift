@@ -26,7 +26,23 @@ final class ConfigStore: @unchecked Sendable {
             return try decoder.decode(AppConfig.self, from: data)
         } catch {
             NSLog("[Autoshift] Failed to load config: \(error.localizedDescription)")
+            backupCorruptedConfig()
             return AppConfig()
+        }
+    }
+
+    private func backupCorruptedConfig() {
+        let timestamp = Int(Date().timeIntervalSince1970)
+        let backupURL = configURL
+            .deletingLastPathComponent()
+            .appendingPathComponent("config.corrupted-\(timestamp).json")
+        do {
+            if !FileManager.default.fileExists(atPath: backupURL.path) {
+                try FileManager.default.copyItem(at: configURL, to: backupURL)
+                NSLog("[Autoshift] Backed up corrupted config to \(backupURL.lastPathComponent)")
+            }
+        } catch {
+            NSLog("[Autoshift] Failed to back up corrupted config: \(error.localizedDescription)")
         }
     }
 

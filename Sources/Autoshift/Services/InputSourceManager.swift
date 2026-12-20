@@ -10,11 +10,12 @@ final class InputSourceManager: ObservableObject {
     var onInputSourceChanged: ((InputSourceInfo) -> Void)?
 
     private var infoByID: [String: InputSourceInfo] = [:]
-    private var tisByID: [String: TISInputSource] = [:]
     private var iconCache: [String: NSImage] = [:]
     private var switchGeneration: UInt64 = 0
+    private var pendingTargetID: String?
     private var distributedObserver: NSObjectProtocol?
     private var enabledListObserver: NSObjectProtocol?
+    private var wakeObserver: NSObjectProtocol?
 
     init() {
         refreshAvailableSources()
@@ -28,6 +29,9 @@ final class InputSourceManager: ObservableObject {
         }
         if let enabledListObserver {
             DistributedNotificationCenter.default().removeObserver(enabledListObserver)
+        }
+        if let wakeObserver {
+            NSWorkspace.shared.notificationCenter.removeObserver(wakeObserver)
         }
     }
 
@@ -43,26 +47,22 @@ final class InputSourceManager: ObservableObject {
         guard let cfList = TISCreateInputSourceList(filter, false)?.takeRetainedValue() as? [TISInputSource] else {
             availableSources = []
             infoByID.removeAll()
-            tisByID.removeAll()
             return
         }
 
         var result: [InputSourceInfo] = []
         var newInfoByID: [String: InputSourceInfo] = [:]
-        var newTISByID: [String: TISInputSource] = [:]
 
         for source in cfList {
             guard let info = makeInfo(from: source), newInfoByID[info.id] == nil else {
                 continue
             }
             newInfoByID[info.id] = info
-            newTISByID[info.id] = source
             result.append(info)
             cacheIconIfNeeded(for: info)
         }
 
         infoByID = newInfoByID
-        tisByID = newTISByID
 
         // Keep ASCII/English sources first, then sort by localized name.
         availableSources = result.sorted { lhs, rhs in
@@ -87,10 +87,14 @@ final class InputSourceManager: ObservableObject {
         } else if let parsed = makeInfo(from: currentTIS) {
             info = parsed
             infoByID[id] = parsed
-            tisByID[id] = currentTIS
             cacheIconIfNeeded(for: parsed)
         } else {
             return
+        }
+
+        if pendingTargetID == info.id {
+            pendingTargetID = nil
+            switchGeneration &+= 1
         }
 
         let changed = currentSource?.id != info.id
@@ -131,6 +135,7 @@ final class InputSourceManager: ObservableObject {
     // MARK: - Switching
 
     func cancelPendingSwitch() {
+        pendingTargetID = nil
         switchGeneration &+= 1
     }
 
@@ -138,7 +143,7 @@ final class InputSourceManager: ObservableObject {
     func selectInputSource(
         id: String,
         delayMs: Int = 0,
-        retryCount: Int = 2
+        retryCount: Int = 1
     ) -> Bool {
         guard !id.isEmpty else {
             return false
@@ -154,10 +159,10 @@ final class InputSourceManager: ObservableObject {
 
         if delayMs > 0 {
             DispatchQueue.main.asyncAfter(deadline: .now() + .milliseconds(delayMs)) { [weak self] in
-                self?.attemptSelect(id: id, remainingRetries: retryCount, generation: generation)
+                self?.attemptSelect(id: id, remainingRetries: retryCount, generation: generation, recheckCurrent: true)
             }
         } else {
-            attemptSelect(id: id, remainingRetries: retryCount, generation: generation)
+            attemptSelect(id: id, remainingRetries: retryCount, generation: generation, recheckCurrent: false)
         }
         return true
     }
@@ -165,28 +170,46 @@ final class InputSourceManager: ObservableObject {
     private func attemptSelect(
         id: String,
         remainingRetries: Int,
-        generation: UInt64
+        generation: UInt64,
+        recheckCurrent: Bool
     ) {
         guard switchGeneration == generation else { return }
 
+        if recheckCurrent {
+            // Re-check right before selecting so we never re-select an already-active IMKit source.
+            refreshCurrentSource(notify: false)
+            if currentSource?.id == id {
+                pendingTargetID = nil
+                return
+            }
+        }
+
         guard let target = findTISSource(id: id) else {
+            pendingTargetID = nil
             return
         }
 
+        pendingTargetID = id
         let status = TISSelectInputSource(target)
-        refreshCurrentSource(notify: true)
 
-        if status == noErr, currentSource?.id == id {
-            return
-        }
+        // Third-party IMKit sources switch asynchronously across processes. Wait briefly before
+        // verifying instead of reading synchronously and firing redundant TISSelectInputSource calls.
+        let verifyDelayMs = status == noErr ? 120 : 80
+        DispatchQueue.main.asyncAfter(deadline: .now() + .milliseconds(verifyDelayMs)) { [weak self] in
+            guard let self, self.switchGeneration == generation else { return }
 
-        if remainingRetries > 0 {
-            DispatchQueue.main.asyncAfter(deadline: .now() + .milliseconds(65)) { [weak self] in
-                self?.attemptSelect(
+            self.refreshCurrentSource(notify: true)
+            guard self.currentSource?.id != id else { return }
+
+            if remainingRetries > 0 {
+                self.attemptSelect(
                     id: id,
                     remainingRetries: remainingRetries - 1,
-                    generation: generation
+                    generation: generation,
+                    recheckCurrent: false
                 )
+            } else {
+                self.pendingTargetID = nil
             }
         }
     }
@@ -227,12 +250,20 @@ final class InputSourceManager: ObservableObject {
                 self?.refreshCurrentSource(notify: true)
             }
         }
+
+        wakeObserver = NSWorkspace.shared.notificationCenter.addObserver(
+            forName: NSWorkspace.didWakeNotification,
+            object: nil,
+            queue: .main
+        ) { [weak self] _ in
+            Task { @MainActor in
+                self?.refreshAvailableSources()
+                self?.refreshCurrentSource(notify: false)
+            }
+        }
     }
 
     private func findTISSource(id: String) -> TISInputSource? {
-        if let cached = tisByID[id] {
-            return cached
-        }
         let filter: CFDictionary = [
             kTISPropertyInputSourceID as String: id
         ] as CFDictionary
@@ -241,7 +272,6 @@ final class InputSourceManager: ObservableObject {
               let found = list.first else {
             return nil
         }
-        tisByID[id] = found
         return found
     }
 

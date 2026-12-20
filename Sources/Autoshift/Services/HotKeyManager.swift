@@ -42,7 +42,8 @@ final class HotKeyManager {
 
     func updateHotKeys(_ rules: [ShortcutRule]) {
         let enabledRules = rules.filter(\.enabled)
-        guard enabledRules != activeRulesSnapshot else { return }
+        let hasOrphanRegistrations = registrations.count != idToRuleUUID.count
+        guard enabledRules != activeRulesSnapshot || hasOrphanRegistrations else { return }
         activeRulesSnapshot = enabledRules
 
         let desired = Dictionary(enabledRules.map { (Key($0), $0) }, uniquingKeysWith: { first, _ in first })
