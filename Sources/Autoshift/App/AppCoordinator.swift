@@ -43,7 +43,7 @@ final class AppCoordinator: ObservableObject {
     private var language: AppLanguage { config.language }
 
     static var appVersion: String {
-        Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.1.0"
+        Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.1.1"
     }
 
     init(configStore: ConfigStore = ConfigStore()) {
