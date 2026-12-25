@@ -15,9 +15,18 @@ final class ConfigStore: @unchecked Sendable {
         }
     }
 
+    enum ImportError: Error {
+        case notRulesFile
+    }
+
     func load() -> AppConfig {
+        loadIfPresent() ?? AppConfig()
+    }
+
+    /// Returns nil when no config was saved yet or the saved one is unreadable (it is backed up first).
+    func loadIfPresent() -> AppConfig? {
         guard FileManager.default.fileExists(atPath: configURL.path) else {
-            return AppConfig()
+            return nil
         }
         do {
             let data = try Data(contentsOf: configURL)
@@ -27,7 +36,7 @@ final class ConfigStore: @unchecked Sendable {
         } catch {
             NSLog("[Autoshift] Failed to load config: \(error.localizedDescription)")
             backupCorruptedConfig()
-            return AppConfig()
+            return nil
         }
     }
 
@@ -93,6 +102,10 @@ final class ConfigStore: @unchecked Sendable {
         let data = try Data(contentsOf: url)
         let decoder = JSONDecoder()
         decoder.dateDecodingStrategy = .iso8601
-        return try decoder.decode(RulesExportPackage.self, from: data)
+        do {
+            return try decoder.decode(RulesExportPackage.self, from: data)
+        } catch is DecodingError {
+            throw ImportError.notRulesFile
+        }
     }
 }

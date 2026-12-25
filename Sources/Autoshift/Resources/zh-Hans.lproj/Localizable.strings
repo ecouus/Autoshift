@@ -86,4 +86,7 @@
 "transfer.importSuccess" = "已导入 %@ 条应用规则、%@ 条快捷键规则。";
 "transfer.importFailure" = "导入失败：%@";
 "apps.finder" = "访达";
-"apps.spotlight" = "聚焦";
+"transfer.confirmTitle" = "替换现有规则？";
+"transfer.confirmMessage" = "现有的应用规则、快捷键和默认输入法会被此文件替换（%1$@ 条应用规则、%2$@ 条快捷键规则）。";
+"transfer.confirmReplace" = "替换";
+"transfer.notRulesFile" = "这不是 Autoshift 规则文件";

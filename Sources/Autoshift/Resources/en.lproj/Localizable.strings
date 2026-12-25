@@ -86,4 +86,7 @@
 "transfer.importSuccess" = "Imported %1$@ app rules and %2$@ shortcut rules.";
 "transfer.importFailure" = "Import failed: %@";
 "apps.finder" = "Finder";
-"apps.spotlight" = "Spotlight";
+"transfer.confirmTitle" = "Replace current rules?";
+"transfer.confirmMessage" = "Your current app rules, shortcuts, and default input source will be replaced by this file (%1$@ app rules, %2$@ shortcut rules).";
+"transfer.confirmReplace" = "Replace";
+"transfer.notRulesFile" = "This is not an Autoshift rules file.";

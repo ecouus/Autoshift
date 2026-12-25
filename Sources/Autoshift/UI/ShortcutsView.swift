@@ -7,6 +7,7 @@ struct InlineShortcutRecorderCell: View {
     let language: AppLanguage
     let existingRule: ShortcutRule?
     let isRecording: Bool
+    var isAvailable: Bool = true
     let message: String?
     let onToggleRecording: () -> Void
     let onClear: () -> Void
@@ -56,6 +57,7 @@ struct InlineShortcutRecorderCell: View {
                 )
             }
             .buttonStyle(.plain)
+            .disabled(!isAvailable)
             .onHover { hovering in
                 withAnimation(.easeInOut(duration: 0.10)) {
                     isHovered = hovering
@@ -98,6 +100,8 @@ struct InputSourceShortcutTable: View {
     private var language: AppLanguage { coordinator.config.language }
 
     var body: some View {
+        let unavailableIDs = coordinator.unavailableShortcutSourceIDs
+
         VStack(spacing: 0) {
             HStack(spacing: 0) {
                 Text(language.text("common.icon"))
@@ -119,7 +123,7 @@ struct InputSourceShortcutTable: View {
                 .fill(AppTheme.tableHeaderSeparator)
                 .frame(height: 0.75)
 
-            if inputSourceManager.availableSources.isEmpty {
+            if inputSourceManager.availableSources.isEmpty && unavailableIDs.isEmpty {
                 Text(language.text("shortcuts.empty"))
                     .font(.system(size: 13))
                     .foregroundStyle(.secondary)
@@ -130,6 +134,10 @@ struct InputSourceShortcutTable: View {
                     VStack(spacing: 2) {
                         ForEach(inputSourceManager.availableSources) { source in
                             shortcutSourceRow(source)
+                        }
+                        // Keep leftover shortcuts visible so they can be cleared.
+                        ForEach(unavailableIDs, id: \.self) { id in
+                            shortcutSourceRow(Self.placeholder(for: id), isAvailable: false)
                         }
                     }
                     .padding(.vertical, 6)
@@ -158,11 +166,17 @@ struct InputSourceShortcutTable: View {
         }
     }
 
-    private func shortcutSourceRow(_ source: InputSourceInfo) -> some View {
+    private static func placeholder(for id: String) -> InputSourceInfo {
+        InputSourceInfo(
+            id: id, bundleID: nil, localizedName: id, shortBadge: "?", isASCII: false, languages: [], iconURL: nil
+        )
+    }
+
+    private func shortcutSourceRow(_ source: InputSourceInfo, isAvailable: Bool = true) -> some View {
         let rule = coordinator.shortcutRule(for: source.id)
         let isHovered = (hoveredSourceID == source.id)
         let isRecording = (recordingSourceID == source.id)
-        let registrationFailed = !coordinator.config.isPaused
+        let registrationFailed = isAvailable && !coordinator.config.isPaused
             && rule.map { !coordinator.hotKeyManager.isRegistered($0) } == true
 
         return HStack(spacing: 0) {
@@ -182,7 +196,9 @@ struct InputSourceShortcutTable: View {
 
             Text(source.localizedName)
                 .font(.system(size: 13))
-                .foregroundStyle(.primary)
+                .foregroundStyle(isAvailable ? .primary : .secondary)
+                .lineLimit(1)
+                .truncationMode(.middle)
                 .padding(.leading, 12)
                 .frame(maxWidth: .infinity, alignment: .leading)
 
@@ -190,7 +206,10 @@ struct InputSourceShortcutTable: View {
                 language: language,
                 existingRule: rule,
                 isRecording: isRecording,
-                message: messages[source.id] ?? (registrationFailed && !isRecording ? language.text("shortcuts.inactive") : nil),
+                isAvailable: isAvailable,
+                message: !isAvailable
+                    ? language.text("rules.sourceUnavailable")
+                    : messages[source.id] ?? (registrationFailed && !isRecording ? language.text("shortcuts.inactive") : nil),
                 onToggleRecording: {
                     if isRecording {
                         stopRecording()

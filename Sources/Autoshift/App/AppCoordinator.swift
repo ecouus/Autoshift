@@ -48,9 +48,11 @@ final class AppCoordinator: ObservableObject {
 
     init(configStore: ConfigStore = ConfigStore()) {
         self.configStore = configStore
-        var loaded = configStore.load()
+        let saved = configStore.loadIfPresent()
+        var loaded = saved ?? AppConfig()
         loaded.launchAtLogin = LaunchAtLoginManager.isEnabled()
-        let shouldSeed = loaded.appRules.isEmpty
+        // Seed only when there is no usable saved config; an empty saved list is the user's choice.
+        let shouldSeed = saved == nil
         if shouldSeed {
             loaded.appRules = Self.initialAppRules()
         }
@@ -121,23 +123,25 @@ final class AppCoordinator: ObservableObject {
     private func handleActiveAppChanged(_ app: ActiveAppSnapshot) {
         inputSourceManager.cancelPendingSwitch()
         activeApp = app
+        applyRule(for: app)
+    }
 
-        if app.bundleIdentifier == Bundle.main.bundleIdentifier {
-            return
-        }
+    /// Applies the rule for the app already in front, for moments without an activation event (launch, resume).
+    func applyRuleForActiveApp() {
+        guard let activeApp else { return }
+        applyRule(for: activeApp)
+    }
 
-        guard !config.isPaused else { return }
+    private func applyRule(for app: ActiveAppSnapshot) {
+        guard let targetID = targetInputSourceID(for: app.bundleIdentifier) else { return }
+        performSwitch(to: targetID, delayMs: AppConfig.defaultSwitchDelayMs)
+    }
 
-        // 1. O(1) explicit App rule lookup
-        if let targetID = appRuleLookup[app.bundleIdentifier] {
-            performSwitch(to: targetID, delayMs: AppConfig.defaultSwitchDelayMs)
-            return
-        }
-
-        // 2. Fallback to global default input source (if configured)
-        if !config.defaultInputSourceID.isEmpty {
-            performSwitch(to: config.defaultInputSourceID, delayMs: AppConfig.defaultSwitchDelayMs)
-        }
+    /// The explicit app rule wins, then the global default. Returns nil when no switch should happen.
+    func targetInputSourceID(for bundleIdentifier: String) -> String? {
+        guard !config.isPaused, bundleIdentifier != Bundle.main.bundleIdentifier else { return nil }
+        if let ruleID = appRuleLookup[bundleIdentifier] { return ruleID }
+        return config.defaultInputSourceID.isEmpty ? nil : config.defaultInputSourceID
     }
 
     private func handleHotKeyTriggered(_ ruleID: UUID) {
@@ -164,6 +168,7 @@ final class AppCoordinator: ObservableObject {
     func togglePaused() {
         config.isPaused.toggle()
         saveConfig()
+        applyRuleForActiveApp()
     }
 
     func setLaunchAtLogin(_ enabled: Bool) {
@@ -172,8 +177,10 @@ final class AppCoordinator: ObservableObject {
         saveConfig()
     }
 
+    /// An empty `inputSourceID` only adds the app; it never clears the binding of an app already listed.
     func addOrUpdateAppRule(bundleIdentifier: String, appName: String, appPath: String?, inputSourceID: String) {
         if let idx = config.appRules.firstIndex(where: { $0.bundleIdentifier == bundleIdentifier }) {
+            guard !inputSourceID.isEmpty else { return }
             config.appRules[idx].inputSourceID = inputSourceID
             config.appRules[idx].enabled = true
         } else {
@@ -209,6 +216,16 @@ final class AppCoordinator: ObservableObject {
 
     func shortcutRule(for inputSourceID: String) -> ShortcutRule? {
         config.shortcutRules.first(where: { $0.inputSourceID == inputSourceID && $0.enabled })
+    }
+
+    /// Sources that still own a shortcut but are no longer installed or enabled in macOS.
+    var unavailableShortcutSourceIDs: [String] {
+        let available = Set(inputSourceManager.availableSources.map(\.id))
+        var seen = Set<String>()
+        return config.shortcutRules
+            .filter { $0.enabled && !available.contains($0.inputSourceID) }
+            .map(\.inputSourceID)
+            .filter { seen.insert($0).inserted }
     }
 
     enum ShortcutAssignment {
@@ -263,14 +280,31 @@ final class AppCoordinator: ObservableObject {
         guard panel.runModal() == .OK, let url = panel.url else { return nil }
         do {
             let pkg = try configStore.importRules(from: url)
+            guard confirmImport(pkg) else { return nil }
             config.defaultInputSourceID = pkg.defaultInputSourceID
             config.appRules = pkg.appRules
             config.shortcutRules = pkg.shortcutRules
             saveConfig()
             return language.text("transfer.importSuccess", String(pkg.appRules.count), String(pkg.shortcutRules.count))
+        } catch ConfigStore.ImportError.notRulesFile {
+            return language.text("transfer.importFailure", language.text("transfer.notRulesFile"))
         } catch {
             return language.text("transfer.importFailure", error.localizedDescription)
         }
+    }
+
+    private func confirmImport(_ pkg: RulesExportPackage) -> Bool {
+        let alert = NSAlert()
+        alert.alertStyle = .warning
+        alert.messageText = language.text("transfer.confirmTitle")
+        alert.informativeText = language.text(
+            "transfer.confirmMessage",
+            String(pkg.appRules.count),
+            String(pkg.shortcutRules.count)
+        )
+        alert.addButton(withTitle: language.text("transfer.confirmReplace"))
+        alert.addButton(withTitle: language.text("common.cancel"))
+        return alert.runModal() == .alertFirstButtonReturn
     }
 
     private static func initialAppRules() -> [AppRule] {
@@ -279,8 +313,7 @@ final class AppCoordinator: ObservableObject {
         var seen = Set<String>()
 
         let builtinPresets: [(String, String, String)] = [
-            ("com.apple.finder", "访达", "/System/Library/CoreServices/Finder.app"),
-            ("com.apple.Spotlight", "聚焦", "/System/Library/CoreServices/Spotlight.app")
+            ("com.apple.finder", "访达", "/System/Library/CoreServices/Finder.app")
         ]
         for (bid, name, path) in builtinPresets {
             seen.insert(bid)

@@ -16,3 +16,6 @@ DerivedData/
 !.env.example
 *.p12
 *.mobileprovision
+
+# Local agent notes
+HANDOFF.md

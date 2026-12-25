@@ -1,6 +1,7 @@
 import Carbon
 import Foundation
 
+@MainActor
 enum SelfTestRunner {
     static func runAll() -> Bool {
         var passed = 0
@@ -123,6 +124,61 @@ enum SelfTestRunner {
             let corruptFiles = try FileManager.default.contentsOfDirectory(atPath: corruptDir.path)
             check("Corrupted config falls back safely and creates backup",
                   fallbackConfig.appRules.isEmpty && corruptFiles.contains(where: { $0.hasPrefix("config.corrupted-") }))
+
+            // Importing an unrelated JSON file must fail instead of producing an empty rule set
+            let unrelatedURL = tempDir.appendingPathComponent("package.json")
+            try Data(#"{"name":"demo","version":"1.0"}"#.utf8).write(to: unrelatedURL)
+            var rejected = false
+            do { _ = try store.importRules(from: unrelatedURL) } catch ConfigStore.ImportError.notRulesFile { rejected = true }
+            check("Unrelated JSON is rejected on import", rejected)
+
+            let spotlightRules = #"[{"bundleIdentifier":"com.apple.Spotlight","appName":"聚焦"},{"bundleIdentifier":"com.apple.finder","appName":"访达"}]"#
+            let spotlightJSON = Data(#"{"appRules":\#(spotlightRules),"shortcutRules":[]}"#.utf8)
+            check("Spotlight rules are dropped from saved configs and exports",
+                  try JSONDecoder().decode(AppConfig.self, from: spotlightJSON).appRules.map(\.bundleIdentifier) == ["com.apple.finder"]
+                  && JSONDecoder().decode(RulesExportPackage.self, from: spotlightJSON).appRules.map(\.bundleIdentifier) == ["com.apple.finder"])
+
+            // Coordinator behavior against a temporary config. Paused, so no global hotkey gets registered.
+            var saved = AppConfig()
+            saved.isPaused = true
+            saved.defaultInputSourceID = "test.default"
+            saved.appRules = [AppRule(bundleIdentifier: "test.app", appName: "Test", inputSourceID: "test.bound")]
+            saved.shortcutRules = [
+                ShortcutRule(inputSourceID: "test.removed", keyCode: UInt32(kVK_ANSI_1), carbonModifiers: UInt32(controlKey))
+            ]
+            let coordinatorStore = ConfigStore(customURL: tempDir.appendingPathComponent("coordinator/config.json"))
+            check("First launch seeds app rules without Spotlight",
+                  AppCoordinator(configStore: coordinatorStore).config.appRules.map(\.bundleIdentifier).first == "com.apple.finder"
+                  && !coordinatorStore.load().appRules.contains(where: \.isUnsupported))
+            coordinatorStore.save(saved)
+            let coordinator = AppCoordinator(configStore: coordinatorStore)
+
+            check("Paused rules resolve to no switch", coordinator.targetInputSourceID(for: "test.app") == nil)
+            coordinator.config.isPaused = false
+            check("App rules win over the default input source",
+                  coordinator.targetInputSourceID(for: "test.app") == "test.bound"
+                  && coordinator.targetInputSourceID(for: "test.other") == "test.default")
+            coordinator.config.isPaused = true
+
+            coordinator.addOrUpdateAppRule(bundleIdentifier: "test.app", appName: "Test", appPath: nil, inputSourceID: "")
+            check("Adding a listed app again keeps its binding", coordinator.config.appRules.map(\.inputSourceID) == ["test.bound"])
+
+            check("Shortcuts of removed input sources stay listed", coordinator.unavailableShortcutSourceIDs == ["test.removed"])
+            coordinator.clearShortcut(for: "test.removed")
+            check("Shortcuts of removed input sources can be cleared",
+                  coordinator.unavailableShortcutSourceIDs.isEmpty && coordinator.config.shortcutRules.isEmpty)
+
+            coordinator.deleteAppRule(coordinator.config.appRules[0].id)
+            coordinatorStore.save(coordinator.config)
+            check("An emptied app list stays empty after relaunch",
+                  AppCoordinator(configStore: coordinatorStore).config.appRules.isEmpty)
+
+            let manager = coordinator.inputSourceManager
+            if let currentID = manager.currentSource?.id {
+                check("Only delayed switches re-check a source that is already active",
+                      manager.selectInputSource(id: currentID, delayMs: 80) && !manager.selectInputSource(id: currentID))
+                manager.cancelPendingSwitch()
+            }
         } catch {
             check("ConfigStore test threw error: \(error)", false)
         }

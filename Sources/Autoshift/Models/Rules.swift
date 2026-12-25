@@ -37,12 +37,14 @@ struct AppRule: Identifiable, Codable, Hashable, Sendable {
         enabled = try c.decodeIfPresent(Bool.self, forKey: .enabled) ?? true
     }
 
+    /// Spotlight opens as an overlay and never becomes the frontmost app, so a rule for it cannot fire.
+    /// Earlier versions added one by default; it is dropped when a config or export is read.
+    var isUnsupported: Bool { bundleIdentifier == "com.apple.Spotlight" }
+
     func displayName(in language: AppLanguage) -> String {
         switch (bundleIdentifier, appName) {
         case ("com.apple.finder", "Finder"), ("com.apple.finder", "访达"):
             return language.text("apps.finder")
-        case ("com.apple.Spotlight", "Spotlight"), ("com.apple.Spotlight", "聚焦"):
-            return language.text("apps.spotlight")
         default:
             return appName
         }
@@ -214,6 +216,7 @@ struct AppConfig: Codable, Hashable, Sendable {
         let savedLanguage = try c.decodeIfPresent(String.self, forKey: .language)
         language = savedLanguage.flatMap(AppLanguage.init(rawValue:)) ?? .systemDefault
         appRules = try c.decodeIfPresent([AppRule].self, forKey: .appRules) ?? []
+        appRules.removeAll(where: \.isUnsupported)
         shortcutRules = try c.decodeIfPresent([ShortcutRule].self, forKey: .shortcutRules) ?? []
     }
 
@@ -260,7 +263,9 @@ struct RulesExportPackage: Codable, Sendable {
         exportedAt = try c.decodeIfPresent(Date.self, forKey: .exportedAt) ?? Date()
         appVersion = try c.decodeIfPresent(String.self, forKey: .appVersion) ?? "1.0.0"
         defaultInputSourceID = try c.decodeIfPresent(String.self, forKey: .defaultInputSourceID) ?? ""
-        appRules = try c.decodeIfPresent([AppRule].self, forKey: .appRules) ?? []
-        shortcutRules = try c.decodeIfPresent([ShortcutRule].self, forKey: .shortcutRules) ?? []
+        // Exports always contain both lists. Requiring them rejects unrelated JSON files.
+        appRules = try c.decode([AppRule].self, forKey: .appRules)
+        appRules.removeAll(where: \.isUnsupported)
+        shortcutRules = try c.decode([ShortcutRule].self, forKey: .shortcutRules)
     }
 }

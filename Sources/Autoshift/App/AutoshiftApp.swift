@@ -90,6 +90,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             }
         }
 
+        coordinator.applyRuleForActiveApp()
+
         // Open Preferences on first launch or when explicitly requested via --show-window.
         let forceShowWindow = CommandLine.arguments.contains("--show-window")
         let hasConfiguredAnyRule = !coordinator.config.defaultInputSourceID.isEmpty

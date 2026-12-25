@@ -151,7 +151,8 @@ final class InputSourceManager: ObservableObject {
 
         cancelPendingSwitch()
         refreshCurrentSource(notify: false)
-        if currentSource?.id == id {
+        // A delayed switch re-checks later: macOS may still restore another source right after app activation.
+        if delayMs == 0 && currentSource?.id == id {
             return false
         }
 
