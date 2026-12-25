@@ -40,7 +40,8 @@ mkdir -p /tmp/autoshift-build-cache/clang /tmp/autoshift-build-cache/tmp
 export TMPDIR="${TMPDIR:-/tmp/autoshift-build-cache/tmp}"
 export CLANG_MODULE_CACHE_PATH="${CLANG_MODULE_CACHE_PATH:-/tmp/autoshift-build-cache/clang}"
 export SWIFT_MODULE_CACHE_PATH="${SWIFT_MODULE_CACHE_PATH:-/tmp/autoshift-build-cache/clang}"
-SWIFT_BUILD=(swift build -c release --disable-sandbox --cache-path /tmp/autoshift-build-cache/spm)
+# SwiftPM embeds the build directory in the binary, so build outside the home folder.
+SWIFT_BUILD=(swift build -c release --disable-sandbox --cache-path /tmp/autoshift-build-cache/spm --scratch-path /tmp/autoshift-build-cache/build)
 
 build_binary() {
   "${SWIFT_BUILD[@]}" "$@" >&2 || return
@@ -124,6 +125,13 @@ cat > "${CONTENTS_DIR}/Info.plist" <<EOF
 EOF
 
 printf "APPL????" > "${CONTENTS_DIR}/PkgInfo"
+
+echo "==> Checking for local paths..."
+if LEAKS="$(grep -rlaF -e "${HOME}/" -e "${ROOT_DIR}" "${APP_BUNDLE}")"; then
+  echo "Error: Local paths found in:" >&2
+  echo "${LEAKS}" >&2
+  exit 1
+fi
 
 echo "==> Ad-hoc code signing ${APP_BUNDLE}..."
 codesign --force --deep --sign - --identifier "${BUNDLE_ID}" "${APP_BUNDLE}"
