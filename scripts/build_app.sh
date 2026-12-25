@@ -4,8 +4,8 @@ set -euo pipefail
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 APP_NAME="Autoshift"
 BUNDLE_ID="com.autoshift.app"
-VERSION="1.1.1"
-BUILD_NUMBER="3"
+VERSION="1.1.2"
+BUILD_NUMBER="4"
 
 INSTALL_TO_APPLICATIONS=false
 LAUNCH_AFTER_BUILD=false
